@@ -1,19 +1,26 @@
 from fastapi import FastAPI
-from pydantic import BaseModel
-from app.llm import generate_response
+from contextlib import asynccontextmanager
+from app.routers import chat
+from app.services.llm_engine import LLMEngine
 
-app = FastAPI(title="GeoValid Generative Chatbot")
+# -- LIFESPAN EVENT --
+# Ini cara modern di FastAPI untuk load model saat server baru nyala
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Load model saat startup
+    LLMEngine.get_model()
+    yield
+    # (Clean up code here if needed)
 
-class Query(BaseModel):
-    question: str
+app = FastAPI(
+    title="GeoValid AI API (Modular)",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+# Include Router
+app.include_router(chat.router)
 
 @app.get("/")
-def read_root():
-    return {"status": "GeoValid Generative is Running 🚀"}
-
-@app.post("/chatbot-generative")
-def chat(query: Query):
-    # Langsung kirim ke Gemini (Logic pembatasan sudah ada di System Prompt Gemini)
-    answer = generate_response(query.question)
-    
-    return {"answer": answer}
+def home():
+    return {"status": "GeoValid Modular API is Running", "docs_url": "/docs"}
